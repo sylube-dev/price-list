@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매입 단가표</title>
+<meta name="claude:search" content="휴대폰에서 매입처별 최근 입고 단가를 찾아보는 가격표 앱. 품목명으로 검색하고 매입처와 규격으로 걸러서 1개당 공급가와 부가세 포함가를 확인하고, 가격을 복사할 수 있다. 윤활유, 그리스, 부동액 등의 단가 목록이 카드 형태로 정리된 가격 조회 화면.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE work tool, checked at the counter or on the phone mid-call
+   IDEA a supplier's printed price book: tabbed by supplier, one line per item, price set large at the right edge
+   PICTURE the price list itself, opening at the top under a slim title and search
+   COLOUR white ground, ink #10131a, prussian #0b4f8a for selection, carmine #c1121f for warnings; night #0f1217
+   TYPE IBM Plex Sans KR in 400/500/700
+   LAYOUT laptop: search bar and filters across the top, cards in 2-3 columns; phone: one column, search sticky */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--sub:light-dark(#5a6270,#9aa3b2);--line:light-dark(#e2e5ea,#262c36);--card:light-dark(#ffffff,#161a21);--blue:light-dark(#0b4f8a,#6aa8e0);--blue-bg:light-dark(#e7f0f8,#14263a);--red:light-dark(#c1121f,#ff6b72);--red-bg:light-dark(#fdecee,#3a1418);--bar:light-dark(#f4f6f8,#131820)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+header{padding-top:clamp(20px,3vw,40px);padding-bottom:12px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+.src{color:var(--sub);font-size:14px;margin:0}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:10px;padding-bottom:10px}
+.search{display:flex;gap:8px;align-items:center}
+#q{flex:1;font:inherit;font-size:17px;height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#q:focus{outline:none;border-color:var(--blue)}
+#clear{height:48px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.row{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.row::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:19px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip:focus-visible,#clear:focus-visible,.card:focus-visible,.copy:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
+select{font:inherit;font-size:14px;height:36px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px}
+main{padding-top:14px;padding-bottom:40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%;display:block}
+.card.warn{border-color:var(--red);background:var(--red-bg)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.name{font-weight:700;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:13px;color:var(--sub)}
+.sup{color:var(--blue);font-weight:500}
+.flag{color:var(--red);font-weight:700}
+.price{text-align:right;white-space:nowrap}
+.vat{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.15}
+.vat small,.net small{font-size:13px;font-weight:400;color:var(--sub);margin-left:2px}
+.net{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.more{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}
+.card.open .more{display:block}
+.more dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin:0 0 10px}
+.more dt{color:var(--sub)}
+.more dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.copy{height:40px;padding:0 14px;border-radius:8px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.empty{padding:40px 0;text-align:center;color:var(--sub)}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:700;font-size:16px;min-height:44px;display:flex;align-items:center}
+.note{font-size:14px;color:var(--sub);margin:6px 0 12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--sub);font-weight:500}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){.vat{font-size:20px}th,td{padding:6px 6px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<h1>매입 단가표</h1>
+<p class="src">성유상사 2026년 9~11월 최근 입고가 · 에이원 2026/10/6 적용 단가표. 모든 가격은 1개당, 원 단위.</p>
+</header>
+<div class="tools">
+<div class="wrap">
+<div class="search">
+<input id="q" type="search" placeholder="품목 검색 (예: 란도, 그리스, 부동액)" autocomplete="off" aria-label="품목 검색">
+<button id="clear" type="button">지우기</button>
+</div>
+<div class="row" id="sups" role="group" aria-label="매입처"></div>
+<div class="row" id="sizes" role="group" aria-label="규격"></div>
+<div class="meta"><span id="count"></span>
+<label>정렬 <select id="sort"><option value="name">이름순</option><option value="low">가격 낮은순</option><option value="high">가격 높은순</option></select></label></div>
+</div>
+</div>
+<main class="wrap">
+<div class="grid" id="list"></div>
+<div class="empty" id="empty" hidden>찾는 품목이 없어요. 검색어나 필터를 바꿔 보세요.</div>
+<details>
+<summary>단가 미입력 품목 (성유상사, 20건)</summary>
+<p class="note">입고 수량은 있으나 공급가액이 0원으로 들어와 단가 계산에서 뺀 품목이에요.</p>
+<div class="scroll"><table><thead><tr><th>품목</th><th>규격</th><th>입고월</th><th>수량</th></tr></thead><tbody id="zero"></tbody></table></div>
+</details>
+<details>
+<summary>가격 계산 방법</summary>
+<p class="note">성유상사: 가장 최근 입고월의 공급가액 ÷ 수량 = 1개당 공급가, 여기에 × 1.1 = 부가세 포함 (원 단위 반올림). 출처는 성유종합입고장 월별 입·출고 집계(2026-09~11), 정리일 2026-11-26.</p>
+<p class="note">에이원 부동액: 단가표 가격(부가세 포함) ÷ 1.1 = 공급가. 3L은 4개들이 1박스 가격을 4로 나눈 값이에요. 사계절 3L은 실제 매입으로 4입 확인, 나머지 3L은 4입으로 가정. 첨가제는 2026-09-02 실제 매입 단가예요.</p>
+</details>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const S1=`잘삭유AIM CUT 101|20L|P/L|10월|10|740000
+그리스CHASSIS GREASE 2(칼슘그리스)|15KG|P/L|9월|73|3650000
+그리스COMBI EP0|15KG|P/L|10월|5|355000
+그리스COMBI EP2|15KG|P/L|10월|30|2160000
+자동밋션GS DEXERON3(ATF)4L|4L|통|9월|20|327273
+자동밋션 현대DEXERON3(ATF20L|20L|P/L|9월|10|809091
+그리스EUREKA VR(N)2|15KG|P/L|10월|10|944000
+그리스KIXX GREASE3KG|3KG|CAN|10월|30|537250
+그리스KIXX GREASE(0.5KG)|0.5G|CAN|10월|48|182780
+그리스Kixx GREASE 2(15KG)|15KG|P/L|9월|20|1360000
+기어오일GS GEAR EP100(20L)|20L|P/L|9월|24|1804800
+디젤엔진오일KIXX DX 10W40(6L)|6L|통|10월|30|826900
+열매체유MICTHERM32|20L|P/L|10월|10|900000
+MOBIL 풀루이드 424(트랙터)|20L|P/L|11월|15|1690909
+MOBILGEAR 600XP 320|20L|P/L|10월|2|261818
+MOBIL레이러스 424J (콤프레셔)|20L|P/L|11월|10|963636
+그리스MOLY NO2(하우톤)|15KG|P/L|9월|3|395400
+MS-CUT95|20L|P/L|10월|32|2304000
+MSD 3000(P/L)|20L|P/L|10월|32|2240000
+그리스펌프카PCG 0|15KG|P/L|9월|55|2860000
+그리스고온용 PERMALUBE-B(1KG)|1KG|CAN|10월|16|170000
+그리스 PFK2|1KG|CAN|9월|24|540000
+P오일(HLP2130)(170KG)|200L|D/M|9월|8|4160000
+유압유RANDO RD HD46|20L|P/L|9월|192|10821888
+유압유RANDO RD HD46 4L|4L|통|10월|60|861000
+유압유RANDO RD HD46 (D/M)|200L|D/M|10월|6|3381816
+유압유RANDO RD HD68|20L|P/L|9월|96|5410944
+유압유란도RDHDCZ|20L|P/L|10월|96|5890944
+S-3100G|20L|P/L|9월|15|825000
+Green(종전S-3500)|20L|P/L|9월|15|645000
+절삭유T.COOL260|20L|P/L|9월|30|3831000
+습동유T.WL68A(하우톤)|20L|P/L|10월|45|2835000
+습동유T.WL68A(하우톤)DM|200L|D/M|10월|1|620000
+미스트오일TECTYL MQL940|20L|P/L|10월|1|197000
+HEAT-TRANSFER OIL S2(구THERMIA B)|20L|P/L|10월|7|756000
+습동유TONNA OIL T68(S2 M68)|20L|P/L|10월|10|950000
+터빈유TURBO T68|20L|P/L|10월|10|1310000
+절삭유 범우EP828 D/M|200L|D/M|9월|1|960000
+절삭유 ULTRACUT 370 PLUS(D/M)|200L|D/M|10월|1|1375500
+습동유 VACTRA NO2|20L|P/L|11월|10|800000
+부동액녹색(3L)|3L|통|10월|240|1772640
+부동액녹색(에이원)(18L)|18L|말|10월|48|2007264
+삼육100S연삭유|20L|P/L|9월|10|380000
+삼육방청유|20L|P/L|9월|10|450000
+스핀들 AIM스핀들(8)20L|20L|P/L|10월|5|390000
+절삭유 하이폴100|20L|P/L|10월|10|470000
+열매체유GS THERM 46|200L|D/M|10월|1|565200
+디젤엔진KIXX PAO C2-C3 5W30|1L|통|9월|24|130909
+모빌DTE OIL LIGHT|20L|P/L|10월|5|590909
+주름그리스건|감마|EA|9월|4|132000
+디젤엔진ZIC X7000 CK 10w40(6L)|6L|통|10월|8|159520
+SD-80(방청제)|360ML|CAN|9월|240|500000
+GS CRATER FLUID M|15KG|P/L|9월|10|1050000
+유압유RANDO RD HD 100|20L|P/L|9월|5|368500
+그리스 하이락스 OHD 2(15KG)|15KG|P/L|10월|20|1800000
+그리스COMBI EP00|20L|P/L|10월|5|395000
+그리스 하이락스OHD 3/CAN|0.5KG|CAN|10월|6|24000
+푸루이드424(트랙터)|20L|P/L|10월|12|11596368|!
+MOBIL MOBILUX EP2|16kg|말|9월|3|330000
+삼육유압유|20L|P/L|9월|30|900000
+DTE 26|20L|P/L|10월|8|690909
+현대트랙타|20L|P/L|11월|10|800000`;
+const AF=`사계절 부동액|3L|4|32500
+사계절 부동액|18L|1|46000
+사계절 부동액|200L|1|464000
+스마트 부동액|3L|4|27000
+스마트 부동액|18L|1|37000
+스마트 부동액|200L|1|368000
+프리믹스 부동액|3L|4|25500
+프리믹스 부동액|18L|1|31000
+프리믹스 부동액|200L|1|302000
+롱라이프 부동액|3L|4|42500
+롱라이프 부동액|18L|1|56500
+롱라이프 부동액|200L|1|604000
+롱라이프 프리믹스|3L|4|30500
+롱라이프 프리믹스|18L|1|36500
+롱라이프 프리믹스|200L|1|380000`;
+const AC=`카렉스 SUPERCAR 연료첨가제(휘발유)|500mL|4700
+카렉스 SUPERCAR 연료첨가제(경유)|500mL|4700
+카렉스 SUPERCAR 연료첨가제(경유)|1L|7900
+카렉스 SUPERCAR DPF크리너(경유)|500mL|13800
+카렉스 SUPERCAR DPF크리너(경유)|1L|25700
+에이원 슈퍼카 요소수 첨가제|150mL|4900`;
+const Z=`그리스COMBI EP0|15KG|11월|5 P/L
+그리스COMBI EP2|15KG|11월|10 P/L
+기어오일GS GEAR EP220(20L)|20L|11월|48 P/L
+디젤엔진오일KIXX DX 10W40 (20L)|20L|11월|48 P/L
+디젤엔진오일KIXX DX 10W40 (20L)|20L|10월|48 P/L
+MSD 3000(D/M)|200L|9월|2 D/M
+MSD 3000(P/L)|20L|9월|32 P/L
+유압유RANDO RD HD22|20L|10월|5 P/L
+유압유RANDO RD HD32|20L|11월|48 P/L
+유압유RANDO RD HD32|20L|9월|48 P/L
+유압유RANDO RD HD46|20L|11월|192 P/L
+유압유RANDO RD HD46 (D/M)|200L|11월|8 D/M
+유압유란도RDHDCZ|20L|11월|48 P/L
+SAPPHIRE 프리미어(카트리지)|380G|10월|48 CA
+절삭유T.COOL260|20L|11월|25 P/L
+습동유T.WL68A(하우톤)|20L|11월|45 P/L
+프레스유 V100|20L|9월|16 P/L
+FoodLube Hipower46|20L|11월|1 P/L
+스틸(2싸이클)|20|10월|72450 ml
+TECTYL EC20|20L|11월|6 P/L`;
+
+const rows=s=>s.trim().split('\n').map(l=>l.split('|'));
+const R=Math.round;
+const won=n=>n.toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const items=[];
+rows(S1).forEach(([n,sz,u,m,q,a,w])=>{q=+q;a=+a;items.push({sup:'성유상사',name:n,size:sz,unit:u,net:R(a/q),vat:R(a/q*1.1),warn:!!w,
+  info:[['최근 입고월',m],['입고 수량',q+' '+u],['공급가액',won(a)+'원']],
+  note:w?'같은 제품 MOBIL 풀루이드 424 20L은 1개당 112,727원이에요. 수량이나 금액을 원본에서 확인해 주세요.':''})});
+rows(AF).forEach(([n,sz,k,v])=>{k=+k;v=+v;const box=R(v/1.1);items.push({sup:'에이원',name:n,size:sz,unit:k>1?'박스 '+k+'입':'통',net:R(box/k),vat:R(v/k),warn:false,
+  info:[['단가표',k>1?k+'개들이 1박스':'1통'],['박스/통 VAT포함',won(v)+'원'],['박스/통 공급가',won(box)+'원'],['적용','2026/10/6부터']],
+  note:k>1&&n!=='사계절 부동액'?'3L 4입은 가정이에요 (사계절 3L만 실제 매입으로 확인).':''})});
+rows(AC).forEach(([n,sz,p])=>{p=+p;items.push({sup:'에이원',name:n,size:sz,unit:'개',net:p,vat:R(p*1.1),warn:false,info:[['매입일','2026-09-02']],note:''})});
+const alias={'란도':'rando','모빌':'mobil','킥스':'kixx','콤비':'combi','유레카':'eureka','텍틸':'tectyl','바트라':'vactra','터보':'turbo','톤나':'tonna','하이락스':'하이락스','지크':'zic','덱스론':'dexeron'};
+items.forEach((it,i)=>{it.id=i;let k=(it.name+it.size+it.sup).toLowerCase().replace(/\s+/g,'');for(const[a,b]of Object.entries(alias))if(k.includes(b))k+=a;it.key=k});
+
+const st={q:'',sup:'전체',size:'전체',sort:'name',open:null};
+try{const s=JSON.parse(localStorage.getItem('price-book')||'{}');if(s.sup)st.sup=s.sup;if(s.sort)st.sort=s.sort}catch(e){}
+const save=()=>{try{localStorage.setItem('price-book',JSON.stringify({sup:st.sup,sort:st.sort}))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const sups=['전체','성유상사','에이원'];
+const sizeOrder=['0.5KG','0.5G','1L','1KG','3L','3KG','4L','6L','15KG','16kg','18L','20L','200L'];
+const chip=(v,cur,grp)=>`<button type="button" class="chip" data-g="${grp}" data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v)}</button>`;
+const drawChips=()=>{
+  $('sups').innerHTML=sups.map(v=>chip(v,st.sup,'sup')).join('');
+  const pool=items.filter(it=>st.sup==='전체'||it.sup===st.sup);
+  const have=[...new Set(pool.map(it=>it.size))];
+  const main=sizeOrder.filter(s=>have.includes(s));
+  if(st.size!=='전체'&&!have.includes(st.size))st.size='전체';
+  $('sizes').innerHTML=['전체'].concat(main).map(v=>chip(v==='전체'?'전체':v,st.size,'size')).join('').replace('>전체<','>모든 규격<');
+};
+const card=it=>{
+  const open=st.open===it.id;
+  return `<div class="card${it.warn?' warn':''}${open?' open':''}" tabindex="0" role="button" aria-expanded="${open}" data-id="${it.id}">
+<div class="top"><div><div class="name">${esc(it.name)}</div>
+<div class="tags"><span class="sup">${esc(it.sup)}</span><span>${esc(it.size)}</span><span>${esc(it.unit)}</span>${it.warn?'<span class="flag">⚠ 확인 필요</span>':''}</div></div>
+<div class="price"><div class="vat">${won(it.vat)}<small>원</small></div><div class="net">공급가 ${won(it.net)}원</div></div></div>
+<div class="more"><dl><dt>부가세 포함</dt><dd>${won(it.vat)}원</dd><dt>공급가</dt><dd>${won(it.net)}원</dd>${it.info.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+${it.note?`<p class="note">${esc(it.note)}</p>`:''}<button type="button" class="copy" data-copy="${it.id}">가격 복사</button></div></div>`;
+};
+const draw=()=>{
+  const q=st.q.toLowerCase().replace(/\s+/g,'');
+  let list=items.filter(it=>(st.sup==='전체'||it.sup===st.sup)&&(st.size==='전체'||it.size===st.size)&&(!q||it.key.includes(q)));
+  if(st.sort==='low')list.sort((a,b)=>a.vat-b.vat);
+  else if(st.sort==='high')list.sort((a,b)=>b.vat-a.vat);
+  else list.sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.vat-b.vat);
+  $('list').innerHTML=list.map(card).join('');
+  $('empty').hidden=list.length>0;
+  $('count').textContent=`${list.length}개 품목 · 큰 숫자가 부가세 포함가`;
+};
+$('zero').innerHTML=rows(Z).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('');
+
+let tt;
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)};
+
+$('q').addEventListener('input',e=>{st.q=e.target.value;st.open=null;draw()});
+$('clear').addEventListener('click',()=>{$('q').value='';st.q='';st.size='전체';drawChips();draw();$('q').focus()});
+$('sort').value=st.sort;
+$('sort').addEventListener('change',e=>{st.sort=e.target.value;save();draw()});
+document.querySelector('.tools').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.g==='sup'){st.sup=b.dataset.v;save()}else st.size=b.dataset.v;
+  st.open=null;drawChips();draw();
+});
+const toggle=el=>{const id=+el.dataset.id;st.open=st.open===id?null:id;draw();const n=document.querySelector(`.card[data-id="${id}"]`);if(n)n.focus({preventScroll:true})};
+$('list').addEventListener('click',async e=>{
+  const c=e.target.closest('.copy');
+  if(c){e.stopPropagation();const it=items[+c.dataset.copy];
+    const txt=`${it.name} ${it.size} — 공급가 ${won(it.net)}원 / 부가세 포함 ${won(it.vat)}원`;
+    try{await navigator.clipboard.writeText(txt);toast('복사했어요')}catch(err){toast('복사가 안 돼요. 길게 눌러 직접 복사해 주세요')}
+    return}
+  const el=e.target.closest('.card');if(el)toggle(el);
+});
+$('list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();toggle(e.target)}});
+drawChips();draw();
+}
+</script>
+</body>
+</html>
